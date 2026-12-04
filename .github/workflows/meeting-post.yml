@@ -41,6 +41,7 @@ jobs:
         env:
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
+          SLACK_VOTES: ${{ vars.SLACK_VOTES }}
           SCHEDULE: ${{ github.event.schedule }}
           MEETING_POST: ${{ vars.MEETING_POST }}
           POST: ${{ inputs.post }}

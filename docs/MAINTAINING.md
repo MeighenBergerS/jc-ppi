@@ -166,6 +166,22 @@ settings:
 
 The Actions log is public, so it shows counts and issue numbers only.
 
+## Votes from Slack
+
+Every paper has one message in the Slack channel, and a 👍 on it (any skin tone, not the bot's) is
+added to the 👍 on its issue: on the site, in the vote leader and in the meeting post. Papers
+brought in Slack use the member's own "Submit" message. For papers from GitHub or email, the paper
+bot posts a "📄 New paper" message once the paper is approved (when it's opened by a member, or
+when a maintainer removes "needs approval") and notes it on the issue, so it posts once. Only
+papers suggested from 5 December 2026 are announced (`ANNOUNCE_FROM` in
+`scripts/papers/slack-votes.js`). A person can't be matched between Slack and GitHub, so someone
+who votes in both counts twice.
+
+The hourly deploy reads the channel's history for the counts; if Slack can't be read, it goes on
+with the GitHub votes. It uses the Slack submissions' token and channel, and needs no new scope.
+Both the announcements and the counting are on when the repository variable `SLACK_VOTES` is `on`.
+The log shows the number of Slack votes only.
+
 ## Meeting post
 
 Five minutes before each meeting (`CONFIG.meetingPost.minutesBefore`), the Slack bot posts this

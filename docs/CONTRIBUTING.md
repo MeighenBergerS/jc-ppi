@@ -180,6 +180,7 @@ Test files live in `tests/`:
 | `mathtext.test.js`          | MathML and LaTeX in INSPIRE text: parsing, the whitelist, LaTeX to MathML                                        |
 | `smtp.test.js`              | The SMTP client that sends the roundups, against a fake server                                                   |
 | `slack-submit.test.js`      | Slack submissions: the Submit trigger, Slack markup, the issue body, the bot's state                             |
+| `slack-votes.test.js`       | Votes from Slack: which papers are announced, the announcement, counting 👍 per issue                            |
 | `test_email_submissions.py` | Email submissions (Python `unittest`): subjects, bodies, names, the issue body the bot reads, the reply          |
 | `runner.html`               | Browser-side DOM tests for `buildTable`, `buildCards` and `setRichText`                                          |
 

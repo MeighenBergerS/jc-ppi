@@ -446,17 +446,19 @@ export function paperIssueTitle(id, title) {
  * Converts paper issues into rows for data/papers.csv, laid out like the retired Google Sheet's Public tab
  * (see COL in site/assets/js/config.js), plus the issue URL in column 9.
  * Unapproved and removed (closed as not planned) issues are left out.
- * `names` maps logins to profile names (fetchProfileNames).
+ * `names` maps logins to profile names (fetchProfileNames); `slackVotes` maps
+ * issue numbers to their 👍 in Slack (fetchSlackVotes() in slack-votes.js).
  * Rows are sorted oldest first, which the site's deduplication relies on.
  */
-export function issuesToRows(issues, names = new Map()) {
+export function issuesToRows(issues, names = new Map(), slackVotes = new Map()) {
   const rows = [];
   for (const issue of issues) {
     if (!isVisiblePaper(issue)) continue;
     const labels = labelSet(issue);
     const fields = parseIssueForm(issue.body);
     const imported = parseImported(issue.body);
-    const votes = (imported?.votes ?? 0) + (issue.reactions?.['+1'] ?? 0);
+    const votes =
+      (imported?.votes ?? 0) + (issue.reactions?.['+1'] ?? 0) + (slackVotes.get(issue.number) ?? 0);
     rows.push({
       sortKey: submittedAt(issue).getTime(),
       row: [
