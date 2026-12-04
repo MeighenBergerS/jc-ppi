@@ -41,6 +41,7 @@ MkDocs (`mkdocs.yml`, readthedocs theme) at deploy time.
 | `scripts/papers/build-csv.js`         | Writes `site/data/papers.csv` and `trending.csv` (`deploy-pages.yml`)             |
 | `scripts/papers/trending.js`          | Trending papers from INSPIRE; the Trending issue body                             |
 | `scripts/papers/email_submissions.py` | Emailed papers → paper issues (Python stdlib; `email-submissions.yml`)            |
+| `scripts/papers/slack-submissions.js` | "Submit …" Slack messages → approved paper issues (`slack-submissions.yml`)       |
 | `scripts/papers/trending-issue.js`    | Opens the twice-weekly Trending issue (`trending.yml`)                            |
 | `scripts/papers/slack.js`             | The weekly Slack reminder message                                                 |
 | `scripts/papers/slack-reminder.js`    | Posts it (`slack-reminder.yml`)                                                   |

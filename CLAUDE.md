@@ -48,7 +48,8 @@ with Prettier, re-stages them, and aborts the commit if `npm test` fails.
 
 `docs/MAINTAINING.md` describes the bot, labels and workflows. The code is in `scripts/papers/`,
 with tests in `tests/papers.test.js`, `tests/trending.test.js`, `tests/slack.test.js`,
-`tests/roundup.test.js`, `tests/roundup-html.test.js` and `tests/smtp.test.js`. Field
+`tests/roundup.test.js`, `tests/roundup-html.test.js`, `tests/smtp.test.js` and
+`tests/slack-submit.test.js`. Field
 labels in `.github/ISSUE_TEMPLATE/1-paper.yml` and `FIELDS` in `scripts/papers/lib.js` must match.
 `scripts/papers/email_submissions.py` (Python, standard library only) turns emailed papers into
 issues in the same form layout; `tests/test_email_submissions.py` checks its field labels match
