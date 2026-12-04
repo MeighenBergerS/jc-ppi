@@ -42,6 +42,7 @@ MkDocs (`mkdocs.yml`, readthedocs theme) at deploy time.
 | `scripts/papers/trending.js`          | Trending papers from INSPIRE; the Trending issue body                             |
 | `scripts/papers/email_submissions.py` | Emailed papers → paper issues (Python stdlib; `email-submissions.yml`)            |
 | `scripts/papers/slack-submissions.js` | "Submit …" Slack messages → approved paper issues (`slack-submissions.yml`)       |
+| `scripts/papers/slack-votes.js`       | 👍 on each paper's Slack message, added to its votes; the bot's announcements     |
 | `scripts/papers/meeting-post.js`      | Posts this week's papers to Slack before the meeting (`meeting-post.yml`)         |
 | `scripts/papers/trending-issue.js`    | Opens the twice-weekly Trending issue (`trending.yml`)                            |
 | `scripts/papers/slack.js`             | The weekly Slack reminder message                                                 |
