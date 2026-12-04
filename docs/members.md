@@ -22,6 +22,17 @@ your username if the profile has no name.
    website under **This Week**, and moves to the **Archive** after Sunday. If you aren't on the
    members list yet, a maintainer approves your first paper before it shows.
 
+### In Slack
+
+Post in the journal club's Slack channel, starting with **Submit**, then the arXiv ID or link and a
+line on why:
+
+`Submit 2611.12345 a neat result on sterile neutrinos`
+
+Within about ten minutes the bot replies in the thread with the paper's issue and reacts ✅, and
+the paper is on the website under your Slack name. No GitHub account needed, and no approval. To
+vote, use the 👍 on the issue.
+
 ### No GitHub account? Email it
 
 If the club has turned on email submissions, This Week and About show its address. Send an email
