@@ -129,7 +129,9 @@ shows within minutes.
 To set it up:
 
 1. At [api.slack.com/apps](https://api.slack.com/apps), **Create New App → From a manifest**,
-   pick the workspace and paste the manifest below.
+   pick the workspace and paste the manifest below. Under **Basic Information → Display
+   Information**, upload `docs/img/slack-bot-icon.png` (the club logo, 1024 × 1024) as the app
+   icon.
 2. **Install to Workspace**, then copy the **Bot User OAuth Token** (`xoxb-…`) and save it as the
    repository secret `SLACK_BOT_TOKEN` (`gh secret set SLACK_BOT_TOKEN`).
 3. In Slack, add the app to the journal club channel (channel name → Integrations → Add apps).
