@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 
 import { CONFIG, TITLE_STOP_WORDS } from '../site/assets/js/config.js';
 import { weekdayIndex, meetingTime } from '../site/assets/js/utils.js';
-import { isReminderSchedule } from '../scripts/papers/slack.js';
+import { isReminderSchedule, meetingPostTime, meetingPostPlan } from '../scripts/papers/slack.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const crons = (workflow) =>
@@ -79,6 +79,30 @@ describe('CONFIG', () => {
     const schedules = crons('roundup.yml');
     assert.equal(schedules.length, 1);
     assert.equal(schedules[0].split(/\s+/)[2], String(CONFIG.roundup.dayOfMonth));
+  });
+
+  it('fits the meeting-post crons in meeting-post.yml to the meeting', () => {
+    const schedules = crons('meeting-post.yml');
+    for (const cron of schedules) {
+      assert.equal(
+        cron.split(/\s+/)[4],
+        String(cronDay(CONFIG.meeting.day)),
+        `"${cron}" runs on the meeting day`
+      );
+    }
+    // On a summer and a winter meeting day, exactly one schedule, starting on
+    // time, waits for the moment; the other skips.
+    for (const from of ['2026-07-01', '2027-01-01']) {
+      const day = nextWeekday(from, CONFIG.meeting.day);
+      const plans = schedules.map((cron) => {
+        const [minute, hour] = cron.split(/\s+/).map(Number);
+        const start = new Date(
+          Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), hour, minute)
+        );
+        return meetingPostPlan(start, meetingPostTime(start)).action;
+      });
+      assert.deepEqual(plans.sort(), ['skip', 'wait'], `on ${day.toISOString().slice(0, 10)}`);
+    }
   });
 
   it('matches the Trending cron in trending.yml', () => {

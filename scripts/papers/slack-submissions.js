@@ -22,6 +22,7 @@
 
 import { CONFIG } from '../../site/assets/js/config.js';
 import { LABELS, github } from './lib.js';
+import { slackClient } from './slack-api.js';
 import {
   parseSubmission,
   slackIssueBody,
@@ -41,23 +42,7 @@ if (!token || !/^[CG][A-Z0-9]+$/.test(channel)) {
   process.exit(1);
 }
 
-/**
- * Calls a Slack Web API method; throws on an error from Slack. Form-encoded,
- * which every method accepts (some read methods ignore JSON bodies).
- */
-async function slack(method, params = {}) {
-  const res = await fetch(`https://slack.com/api/${method}`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8',
-    },
-    body: new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])),
-  });
-  const data = await res.json();
-  if (!data.ok) throw new Error(`Slack ${method}: ${data.error}`);
-  return data;
-}
+const slack = slackClient(token);
 
 const api = github(process.env.GITHUB_TOKEN, process.env.GITHUB_REPOSITORY || CONFIG.issuesRepo);
 const { user_id: botUser } = await slack('auth.test');

@@ -44,6 +44,7 @@ Suggesting, voting, editing and withdrawing papers are covered in
 | `.github/workflows/deploy-pages.yml` + `scripts/papers/build-csv.js`              | Before every deploy, writes the approved paper issues to `site/data/papers.csv` and the newest `Trending` issue to `site/data/trending.csv`. Runs on pushes to the site, on paper-issue changes and hourly. If building the data fails, nothing is deployed and the previous site stays up.                                                                                                                                                       |
 | `.github/workflows/trending.yml` + `scripts/papers/trending-issue.js`             | On the days in `CONFIG.trending` (Monday and Wednesday mornings), opens a `Trending` issue with the most-cited recent hep-ph papers per category (INSPIRE-HEP), labelled `Trending`, `paper` and `Updated By Bot`, closes the previous one, and redeploys the site. The bot and the site data ignore `Trending` issues as submissions.                                                                                                            |
 | `.github/workflows/slack-reminder.yml` + `scripts/papers/slack-reminder.js`       | Thursday 1 PM Central, posts the weekly reminder to Slack: who submitted this week, the most-voted paper, and the top trending paper per category.                                                                                                                                                                                                                                                                                                |
+| `.github/workflows/meeting-post.yml` + `scripts/papers/meeting-post.js`           | Five minutes before the meeting, posts this week's papers to the Slack channel (see [Meeting post](#meeting-post)).                                                                                                                                                                                                                                                                                                                               |
 | `.github/workflows/slack-submissions.yml` + `scripts/papers/slack-submissions.js` | Every 10 minutes, turns "Submit <arXiv ID> why…" messages in the Slack channel into approved paper issues (see [Slack submissions](#slack-submissions)).                                                                                                                                                                                                                                                                                          |
 | `.github/workflows/email-submissions.yml` + `scripts/papers/email_submissions.py` | Every 10 minutes, turns papers emailed to the club Gmail into paper issues that wait for approval (see [Email submissions](#email-submissions)).                                                                                                                                                                                                                                                                                                  |
 | `.github/workflows/roundup.yml` + `scripts/papers/roundup-email.js`               | The 1st of each month, emails each member their private roundup of the month before (see [Monthly roundups](#monthly-roundups)).                                                                                                                                                                                                                                                                                                                  |
@@ -164,6 +165,16 @@ settings:
 ```
 
 The Actions log is public, so it shows counts and issue numbers only.
+
+## Meeting post
+
+Five minutes before each meeting (`CONFIG.meetingPost.minutesBefore`), the Slack bot posts this
+week's papers to the channel, most votes first, with links and reasons, or that there are none.
+GitHub starts scheduled runs late, so `meeting-post.yml` starts about half an hour early and the
+run waits until the minute; it posts nothing if it would be more than 20 minutes late, and never
+twice in a day. It uses the Slack submissions' token and channel. Scheduled runs post only when
+the repository variable `MEETING_POST` is `on`; **Actions → Meeting post → Run workflow** prints
+this week's message, or with "post" ticked posts it now.
 
 ## Email submissions
 
