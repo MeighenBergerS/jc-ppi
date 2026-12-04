@@ -1,0 +1,45 @@
+name: Slack submissions
+
+# Turns "Submit <arXiv ID> why…" messages in the journal club's Slack channel
+# into paper issues, approved (scripts/papers/slack-submissions.js). The bot
+# replies in the thread and reacts ✅. Scheduled runs only act when the
+# repository variable SLACK_SUBMISSIONS is "on"; otherwise they only count.
+# The log shows counts and issue numbers, never names or messages.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      process:
+        description: "Open issues and reply in Slack (otherwise only count)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+  actions: write # to start the paper bot and the deploy for new issues
+
+concurrency:
+  group: slack-submissions
+  cancel-in-progress: false
+
+jobs:
+  submissions:
+    name: Read papers brought in Slack
+    runs-on: ubuntu-latest
+    if: github.event_name != 'schedule' || vars.SLACK_SUBMISSIONS == 'on'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+      - name: Read the channel and open issues
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && !inputs.process }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node scripts/papers/slack-submissions.js

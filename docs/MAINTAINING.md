@@ -44,6 +44,7 @@ Suggesting, voting, editing and withdrawing papers are covered in
 | `.github/workflows/deploy-pages.yml` + `scripts/papers/build-csv.js`              | Before every deploy, writes the approved paper issues to `site/data/papers.csv` and the newest `Trending` issue to `site/data/trending.csv`. Runs on pushes to the site, on paper-issue changes and hourly. If building the data fails, nothing is deployed and the previous site stays up.                                                                                                                                                       |
 | `.github/workflows/trending.yml` + `scripts/papers/trending-issue.js`             | On the days in `CONFIG.trending` (Monday and Wednesday mornings), opens a `Trending` issue with the most-cited recent hep-ph papers per category (INSPIRE-HEP), labelled `Trending`, `paper` and `Updated By Bot`, closes the previous one, and redeploys the site. The bot and the site data ignore `Trending` issues as submissions.                                                                                                            |
 | `.github/workflows/slack-reminder.yml` + `scripts/papers/slack-reminder.js`       | Thursday 1 PM Central, posts the weekly reminder to Slack: who submitted this week, the most-voted paper, and the top trending paper per category.                                                                                                                                                                                                                                                                                                |
+| `.github/workflows/slack-submissions.yml` + `scripts/papers/slack-submissions.js` | Every 10 minutes, turns "Submit <arXiv ID> why…" messages in the Slack channel into approved paper issues (see [Slack submissions](#slack-submissions)).                                                                                                                                                                                                                                                                                          |
 | `.github/workflows/email-submissions.yml` + `scripts/papers/email_submissions.py` | Every 10 minutes, turns papers emailed to the club Gmail into paper issues that wait for approval (see [Email submissions](#email-submissions)).                                                                                                                                                                                                                                                                                                  |
 | `.github/workflows/roundup.yml` + `scripts/papers/roundup-email.js`               | The 1st of each month, emails each member their private roundup of the month before (see [Monthly roundups](#monthly-roundups)).                                                                                                                                                                                                                                                                                                                  |
 | `.github/workflows/keepalive.yml`                                                 | Weekly, checks the last commit; at 25 days old it re-enables any paused workflow and pushes an empty commit, so GitHub doesn't pause the schedules (it does after 60 days without commits).                                                                                                                                                                                                                                                       |
@@ -114,6 +115,55 @@ sprite and that every theme in `CONFIG` has art.
 
 To see this week's message without posting, use **Actions → Slack reminder → Run workflow**; tick
 "post" to send it.
+
+## Slack submissions
+
+Members can bring a paper in the journal club's Slack channel: a message whose first word is
+**Submit**, then the arXiv ID or link and a line on why, e.g. `Submit 2611.12345 neat result`.
+Every 10 minutes a workflow reads the channel's last three days and opens a paper issue for each
+new one, **approved** (the workspace is the club), under the person's Slack name. The bot replies
+in the message's thread with the issue link and reacts ✅; a "Submit" without an arXiv ID gets ❓
+and a hint. Other messages are ignored. Then it starts the paper bot and a deploy, so the paper
+shows within minutes.
+
+To set it up:
+
+1. At [api.slack.com/apps](https://api.slack.com/apps), **Create New App → From a manifest**,
+   pick the workspace and paste the manifest below. Under **Basic Information → Display
+   Information**, upload `docs/img/slack-bot-icon.png` (the club logo, 1024 × 1024) as the app
+   icon.
+2. **Install to Workspace**, then copy the **Bot User OAuth Token** (`xoxb-…`) and save it as the
+   repository secret `SLACK_BOT_TOKEN` (`gh secret set SLACK_BOT_TOKEN`).
+3. In Slack, add the app to the journal club channel (channel name → Integrations → Add apps).
+   Copy the channel ID (channel name → About, at the bottom; it starts with `C`) and save it as
+   the repository variable `SLACK_CHANNEL`.
+4. **Actions → Slack submissions → Run workflow** counts "Submit" messages without changing
+   anything; post a test one and tick "process" to open its issue and reply.
+5. Set the repository variable `SLACK_SUBMISSIONS` to `on` for the 10-minute schedule.
+
+```yaml
+display_information:
+  name: Particles & Plots
+  description: Turns "Submit <arXiv ID>" messages into journal club papers
+features:
+  bot_user:
+    display_name: Particles & Plots
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - channels:history
+      - groups:history
+      - chat:write
+      - reactions:write
+      - users:read
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
+```
+
+The Actions log is public, so it shows counts and issue numbers only.
 
 ## Email submissions
 
