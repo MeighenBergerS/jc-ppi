@@ -300,6 +300,18 @@ describe('issuesToRows', () => {
     assert.equal(rows.length, 0);
   });
 
+  it('adds the 👍 in Slack, by issue number', () => {
+    const [row] = issuesToRows(
+      [issue()],
+      new Map(),
+      new Map([
+        [1, 3],
+        [2, 5],
+      ])
+    );
+    assert.equal(row[7], '5');
+  });
+
   it('keeps issues closed as completed (past weeks)', () => {
     assert.equal(issuesToRows([issue({ state: 'closed', state_reason: 'completed' })]).length, 1);
   });

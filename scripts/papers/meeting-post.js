@@ -17,6 +17,7 @@
      SLACK_BOT_TOKEN, SLACK_CHANNEL  The bot and the channel.
      SCHEDULE      The cron that started the run (empty for a manual run).
      MEETING_POST  "on" lets scheduled runs post; otherwise they print only.
+     SLACK_VOTES   "on" adds the papers' 👍 in Slack to their votes.
      POST          "true" on a manual run posts now; otherwise it prints only.
      GITHUB_TOKEN, GITHUB_REPOSITORY  To read the paper issues.
    ============================================================ */
@@ -33,6 +34,7 @@ import {
   MEETING_POST_PREFIX,
 } from './slack.js';
 import { slackClient } from './slack-api.js';
+import { fetchSlackVotes } from './slack-votes.js';
 
 const scheduled = Boolean(process.env.SCHEDULE);
 const post = scheduled ? process.env.MEETING_POST === 'on' : process.env.POST === 'true';
@@ -52,9 +54,14 @@ if (scheduled) {
   }
 }
 
-const api = github(process.env.GITHUB_TOKEN, process.env.GITHUB_REPOSITORY || CONFIG.issuesRepo);
+const repo = process.env.GITHUB_REPOSITORY || CONFIG.issuesRepo;
+const api = github(process.env.GITHUB_TOKEN, repo);
 const issues = await api.paginate(`/issues?labels=${LABELS.paper}&state=all`);
-const rows = issuesToRows(issues, await fetchProfileNames(api, issues));
+const slackVotes =
+  process.env.SLACK_VOTES === 'on' && token && channel
+    ? await fetchSlackVotes(slackClient(token), channel, issues, repo)
+    : new Map();
+const rows = issuesToRows(issues, await fetchProfileNames(api, issues), slackVotes);
 const papers = meetingPapers(rows);
 
 const titles = {};

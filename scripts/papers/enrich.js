@@ -13,16 +13,27 @@
    paper was suggested before, it lists the earlier issues in a
    second comment and adds "Submitted Before".
 
+   When SLACK_VOTES is "on", it also announces each approved paper
+   from GitHub or email in the club's Slack channel, once, so a 👍
+   there counts as a vote (slack-votes.js); papers brought in
+   Slack have their own message. A maintainer approving a paper
+   (removing "needs approval") starts it too.
+
    On the schedule (or a manual run): does the same for every
    open paper issue and every issue still awaiting INSPIRE, then
    closes open paper issues from earlier weeks as completed.
    SCOPE=all refreshes closed issues too.
 
    Environment: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME,
-   GITHUB_EVENT_PATH (set by Actions), SCOPE (open | all).
+   GITHUB_EVENT_PATH (set by Actions), SCOPE (open | all),
+   SLACK_VOTES, SLACK_BOT_TOKEN, SLACK_CHANNEL (optional).
    ============================================================ */
 
 import { readFileSync } from 'node:fs';
+import { shortNamer } from '../../site/assets/js/utils.js';
+import { plainText } from '../../site/assets/js/mathtext.js';
+import { slackClient } from './slack-api.js';
+import { shouldAnnounce, announcementText, announcedComment } from './slack-votes.js';
 import {
   LABELS,
   FIELDS,
@@ -37,6 +48,8 @@ import {
   renderSubmittedBeforeComment,
   parseLoginList,
   isSubmission,
+  isVisiblePaper,
+  displayName,
   renderApprovalRequest,
   fetchInspire,
   fetchBibtex,
@@ -53,6 +66,10 @@ const APPROVED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 const api = github(process.env.GITHUB_TOKEN, process.env.GITHUB_REPOSITORY);
 const today = new Date().toISOString().slice(0, 10);
 const labelNames = (issue) => new Set(issue.labels.map((l) => l.name));
+
+const { SLACK_VOTES, SLACK_BOT_TOKEN, SLACK_CHANNEL } = process.env;
+const slack =
+  SLACK_VOTES === 'on' && SLACK_BOT_TOKEN && SLACK_CHANNEL ? slackClient(SLACK_BOT_TOKEN) : null;
 
 /** Usernames from a list file in .github/, e.g. paper-members.txt. */
 function readLogins(file) {
@@ -92,6 +109,7 @@ async function syncComment(issue, comments, marker, body) {
  */
 async function enrich(issues, allIssues, { pause = 0 } = {}) {
   const names = await fetchProfileNames(api, allIssues);
+  const shortName = shortNamer(allIssues.filter(isVisiblePaper).map((i) => displayName(i, names)));
   const items = issues.map((issue) => {
     const raw = parseIssueForm(issue.body)[FIELDS.arxiv] ?? '';
     return { issue, raw, id: cleanArxivId(raw) };
@@ -150,6 +168,13 @@ async function enrich(issues, allIssues, { pause = 0 } = {}) {
         await api.request('PATCH', `/issues/${issue.number}`, { title });
       }
     }
+    if (slack && shouldAnnounce(issue, comments, Boolean(meta.title))) {
+      await announce(issue, comments, {
+        title: plainText(meta.title),
+        arxivId: id,
+        name: shortName(displayName(issue, names)),
+      });
+    }
     const before = earlier.length
       ? `, submitted before (${earlier.map((e) => '#' + e.number)})`
       : '';
@@ -158,10 +183,35 @@ async function enrich(issues, allIssues, { pause = 0 } = {}) {
   }
 }
 
+/**
+ * Announces an approved paper in the Slack channel, where a 👍 is a vote,
+ * and notes it on the issue so it's announced once. A Slack failure is
+ * logged and tried again on the next run.
+ */
+async function announce(issue, comments, { title, arxivId, name }) {
+  const why = parseIssueForm(issue.body)[FIELDS.why] ?? '';
+  try {
+    await slack('chat.postMessage', {
+      channel: SLACK_CHANNEL,
+      text: announcementText({ url: issue.html_url, title, arxivId, name, why }),
+      unfurl_links: false,
+      unfurl_media: false,
+    });
+  } catch (err) {
+    console.error(`#${issue.number}: not announced in Slack: ${err.message}`);
+    return;
+  }
+  const body = announcedComment();
+  await api.request('POST', `/issues/${issue.number}/comments`, { body });
+  comments.push({ body });
+  console.log(`#${issue.number}: announced in Slack`);
+}
+
 async function handleIssueEvent(event) {
   const { action, issue } = event;
   if (!isSubmission(issue)) return;
   if (action === 'edited' && !event.changes?.body) return; // title-only edit
+  if (action === 'unlabeled' && event.label?.name !== LABELS.needsApproval) return;
 
   if (action === 'opened' && !labelNames(issue).has(LABELS.imported)) {
     const login = issue.user.login;

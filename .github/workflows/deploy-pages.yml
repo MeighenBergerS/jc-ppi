@@ -50,9 +50,14 @@ jobs:
         uses: actions/checkout@v7
 
       # If this fails, the run stops and the previous deploy stays online.
+      # Votes include 👍 in Slack when SLACK_VOTES is "on"; if Slack can't be
+      # read, the run goes on with the GitHub votes.
       - name: Build the site data from the issues
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          SLACK_VOTES: ${{ vars.SLACK_VOTES }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
         run: node scripts/papers/build-csv.js site/data/papers.csv site/data/trending.csv
 
       - name: Set up Python

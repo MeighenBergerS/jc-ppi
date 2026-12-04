@@ -2,10 +2,13 @@ name: Papers
 
 # The paper bot (scripts/papers/enrich.js): fills in metadata on paper issues,
 # rechecks papers not yet on INSPIRE daily, and closes last week's issues.
+# When the repository variable SLACK_VOTES is "on", it also announces each
+# approved paper in the Slack channel, where a 👍 counts as a vote.
 
 on:
   issues:
-    types: [opened, edited, reopened]
+    # unlabeled: a maintainer approving a paper by removing "needs approval"
+    types: [opened, edited, reopened, unlabeled]
   schedule:
     # Daily at 11:17 UTC (early morning in Iowa).
     - cron: "17 11 * * *"
@@ -34,7 +37,8 @@ jobs:
       github.event_name != 'issues' ||
       (contains(github.event.issue.labels.*.name, 'paper') &&
        !contains(github.event.issue.labels.*.name, 'Trending') &&
-       !(github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'imported')))
+       !(github.event.action == 'opened' && contains(github.event.issue.labels.*.name, 'imported')) &&
+       (github.event.action != 'unlabeled' || github.event.label.name == 'needs approval'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -45,4 +49,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SCOPE: ${{ inputs.scope || 'open' }}
+          SLACK_VOTES: ${{ vars.SLACK_VOTES }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
         run: node scripts/papers/enrich.js

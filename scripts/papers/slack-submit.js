@@ -87,7 +87,7 @@ export function slackIssueBody({ arxiv, why, name, channel, ts }) {
 
 /** The bot's thread reply for a paper it has added. */
 export function addedReply(arxiv, url) {
-  return `Thanks! arXiv:${arxiv} is on the list: ${url}\nVote with a 👍 on the issue.`;
+  return `Thanks! arXiv:${arxiv} is on the list: ${url}\nA 👍 on your message above (or on the issue) is a vote.`;
 }
 
 /** The bot's thread reply for a "Submit" without an arXiv ID. */

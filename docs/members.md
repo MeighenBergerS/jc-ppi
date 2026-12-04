@@ -30,8 +30,8 @@ line on why:
 `Submit 2611.12345 a neat result on sterile neutrinos`
 
 Within about ten minutes the bot replies in the thread with the paper's issue and reacts ✅, and
-the paper is on the website under your Slack name. No GitHub account needed, and no approval. To
-vote, use the 👍 on the issue.
+the paper is on the website under your Slack name. No GitHub account needed, and no approval. A 👍
+on your message is a vote, like one on the issue.
 
 ### No GitHub account? Email it
 
@@ -39,7 +39,6 @@ If the club has turned on email submissions, This Week and About show its addres
 there with the **arXiv ID or link as the subject** (e.g. `2301.12345`) and **a line on why in the
 body**. The name in your email's "From" is shown on the site; your address is not. You get a
 reply with the paper's issue, and the paper shows on the site once a maintainer approves it.
-Voting still needs a GitHub account.
 
 ### Tips for a good submission
 
@@ -58,9 +57,13 @@ wrong" and "this just came out" are all good reasons.
 
 | To…                 | Do this                                                                                  |
 | ------------------- | ---------------------------------------------------------------------------------------- |
-| Vote                | Add a 👍 reaction to the paper's issue ("Vote" on the site links there). One per person. |
+| Vote                | Add a 👍 to the paper's issue ("Vote" on the site links there), or to its Slack message. |
 | Change your comment | Edit the issue.                                                                          |
 | Withdraw a paper    | Close the issue as "not planned".                                                        |
+
+Every paper has a message in the club's Slack channel: your "Submit" message for a paper brought
+in Slack, or the bot's "New paper" post once a paper from GitHub or email is approved. A 👍 there
+is added to the issue's 👍. The two can't tell who is who, so please vote in one place only.
 
 New papers, edits and labels reach the website within a few minutes. Votes take up to an hour,
 because reactions don't start a rebuild; an hourly one picks them up.

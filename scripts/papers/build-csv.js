@@ -6,9 +6,13 @@
    COL_TREND in site/assets/js/config.js). Run by deploy-pages.yml
    before each deploy.
 
+   Votes are each issue's 👍, plus the 👍 on its Slack message
+   (slack-votes.js) when SLACK_VOTES is "on".
+
    Usage: node scripts/papers/build-csv.js <papers.csv> <trending.csv>
    Environment: GITHUB_REPOSITORY (default CONFIG.issuesRepo),
-   GITHUB_TOKEN (optional locally; raises the API rate limit).
+   GITHUB_TOKEN (optional locally; raises the API rate limit),
+   SLACK_VOTES, SLACK_BOT_TOKEN, SLACK_CHANNEL (optional).
    ============================================================ */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -16,6 +20,8 @@ import { dirname } from 'node:path';
 import { CONFIG } from '../../site/assets/js/config.js';
 import { LABELS, issuesToRows, toCsv, github, fetchProfileNames } from './lib.js';
 import { parseTrendingIssue, trendingToRows } from './trending.js';
+import { slackClient } from './slack-api.js';
+import { fetchSlackVotes } from './slack-votes.js';
 
 const [out, trendingOut] = process.argv.slice(2);
 if (!out || !trendingOut) {
@@ -27,12 +33,23 @@ const write = (path, text) => {
   writeFileSync(path, text);
 };
 
-const api = github(process.env.GITHUB_TOKEN, process.env.GITHUB_REPOSITORY || CONFIG.issuesRepo);
+const repo = process.env.GITHUB_REPOSITORY || CONFIG.issuesRepo;
+const api = github(process.env.GITHUB_TOKEN, repo);
 const issues = await api.paginate(`/issues?labels=${LABELS.paper}&state=all`);
-const rows = issuesToRows(issues, await fetchProfileNames(api, issues));
+
+const { SLACK_VOTES, SLACK_BOT_TOKEN, SLACK_CHANNEL } = process.env;
+const slackVotes =
+  SLACK_VOTES === 'on' && SLACK_BOT_TOKEN && SLACK_CHANNEL
+    ? await fetchSlackVotes(slackClient(SLACK_BOT_TOKEN), SLACK_CHANNEL, issues, repo)
+    : new Map();
+const rows = issuesToRows(issues, await fetchProfileNames(api, issues), slackVotes);
 
 write(out, toCsv(rows));
-console.log(`Wrote ${rows.length} papers from ${issues.length} issues to ${out}`);
+const fromSlack = [...slackVotes.values()].reduce((a, b) => a + b, 0);
+console.log(
+  `Wrote ${rows.length} papers from ${issues.length} issues to ${out} ` +
+    `(${fromSlack} vote${fromSlack === 1 ? '' : 's'} from Slack)`
+);
 
 // The newest Trending issue, open or closed.
 const latest = issues
