@@ -1,0 +1,48 @@
+name: Meeting post
+
+# Posts this week's papers (or that there are none) to the journal club's Slack
+# channel just before the meeting, as the Slack bot (scripts/papers/meeting-post.js;
+# CONFIG.meetingPost). Scheduled runs only post when the repository variable
+# MEETING_POST is "on"; otherwise they print the message.
+
+on:
+  schedule:
+    # Fridays at 3 PM Central: two crons, as UTC ignores daylight saving. The run
+    # waits until CONFIG.meetingPost.minutesBefore the meeting; the other cron's
+    # run skips. tests/config.test.js checks these fit CONFIG.meeting.
+    - cron: "0 20 * * 5" # 3 PM CDT (summer)
+    - cron: "0 21 * * 5" # 3 PM CST (winter)
+  workflow_dispatch:
+    inputs:
+      post:
+        description: "Post to Slack now (otherwise only print the message in the log)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: read
+
+concurrency:
+  group: meeting-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    name: Post this week's papers
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+      - name: Wait for the moment, then post
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL: ${{ vars.SLACK_CHANNEL }}
+          SCHEDULE: ${{ github.event.schedule }}
+          MEETING_POST: ${{ vars.MEETING_POST }}
+          POST: ${{ inputs.post }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/papers/meeting-post.js

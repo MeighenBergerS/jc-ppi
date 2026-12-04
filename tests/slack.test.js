@@ -12,6 +12,11 @@ import {
   slackEscape,
   isReminderSchedule,
   buildReminder,
+  meetingPapers,
+  meetingPostTime,
+  meetingPostPlan,
+  buildMeetingPost,
+  MEETING_POST_PREFIX,
 } from '../scripts/papers/slack.js';
 import { CONFIG } from '../site/assets/js/config.js';
 
@@ -141,5 +146,156 @@ describe('buildReminder', () => {
   it('leaves out the trending section when INSPIRE returned nothing', () => {
     const text = buildReminder({ ...base, papers: [], trending: [null, null, null] });
     assert.doesNotMatch(text, /Trending/);
+  });
+});
+
+// ── The post before the meeting ──────────────────────────────
+
+describe('meetingPapers', () => {
+  const full = (ts, name, arxiv, votes, why, n) => [
+    ts,
+    name,
+    arxiv,
+    why,
+    'TRUE',
+    '',
+    '',
+    String(votes),
+    '',
+    `https://github.com/o/r/issues/${n}`,
+  ];
+  const rows = [
+    full('2026-09-28T10:00:00Z', 'Alice', '2609.00001', 1, 'first', 1),
+    full('2026-09-29T10:00:00Z', 'Bob', '2609.00002', 3, 'second', 2),
+    full('2026-09-30T10:00:00Z', 'Carol', 'https://arxiv.org/abs/2609.00001v2', 5, 'again', 3),
+    full('2026-09-30T11:00:00Z', 'Dan', '2609.00003', 1, '', 4),
+  ];
+
+  it('lists each paper once (its earliest submission), most votes first, ties earliest', () => {
+    assert.deepEqual(
+      meetingPapers(rows, NOW).map((p) => [p.arxivId, p.name, p.votes]),
+      [
+        ['2609.00002', 'Bob', 3],
+        ['2609.00001', 'Alice', 1],
+        ['2609.00003', 'Dan', 1],
+      ]
+    );
+  });
+
+  it('carries the reason and the issue link', () => {
+    const [bob] = meetingPapers(rows, NOW);
+    assert.equal(bob.why, 'second');
+    assert.equal(bob.url, 'https://github.com/o/r/issues/2');
+  });
+});
+
+describe('meetingPostTime', () => {
+  it('is 5 minutes before the meeting, in Central Time', () => {
+    // Fridays: winter (CST, UTC−6) and summer (CDT, UTC−5)
+    assert.equal(
+      meetingPostTime(new Date('2026-12-04T15:00:00Z')).toISOString(),
+      '2026-12-04T21:25:00.000Z'
+    );
+    assert.equal(
+      meetingPostTime(new Date('2027-06-04T15:00:00Z')).toISOString(),
+      '2027-06-04T20:25:00.000Z'
+    );
+  });
+
+  it('is null when it is not the meeting day there', () => {
+    assert.equal(meetingPostTime(new Date('2026-12-03T21:00:00Z')), null); // Thursday
+    assert.equal(meetingPostTime(new Date('2026-12-05T07:00:00Z')), null); // Saturday 1 AM CST
+  });
+
+  it('judges the day in Central Time, not UTC', () => {
+    // Saturday 03:00 UTC is still Friday evening in Iowa
+    assert.equal(
+      meetingPostTime(new Date('2026-12-05T03:00:00Z')).toISOString(),
+      '2026-12-04T21:25:00.000Z'
+    );
+  });
+});
+
+describe('meetingPostPlan', () => {
+  const at = new Date('2026-12-04T21:25:00Z');
+  const min = (m) => new Date(at.getTime() + m * 60000);
+
+  it('waits when the run starts up to an hour early', () => {
+    assert.deepEqual(meetingPostPlan(min(-25), at), { action: 'wait', ms: 25 * 60000 });
+    assert.equal(meetingPostPlan(min(-60), at).action, 'wait');
+  });
+
+  it("skips when it's more than an hour early: the other schedule's turn", () => {
+    assert.equal(meetingPostPlan(min(-85), at).action, 'skip');
+  });
+
+  it('posts at once when a little late, and skips when too late', () => {
+    assert.equal(meetingPostPlan(min(0), at).action, 'post');
+    assert.equal(meetingPostPlan(min(20), at).action, 'post');
+    assert.equal(meetingPostPlan(min(35), at).action, 'skip');
+  });
+
+  it('skips when there is no meeting today', () => {
+    assert.equal(meetingPostPlan(min(0), null).action, 'skip');
+  });
+});
+
+describe('buildMeetingPost', () => {
+  const base = { time: '3:30 PM CT', minutesBefore: 5 };
+
+  it('says so when there are no papers', () => {
+    const text = buildMeetingPost({ ...base, papers: [] });
+    assert.ok(text.startsWith(`${MEETING_POST_PREFIX} 5 minutes* (3:30 PM CT)`));
+    assert.match(text, /no papers on the table this week/);
+    assert.match(text, /`Submit <arXiv ID> why`/);
+  });
+
+  it('lists the papers with titles, first names, votes and reasons', () => {
+    const text = buildMeetingPost({
+      ...base,
+      papers: [
+        {
+          name: 'Bob Martinez',
+          arxivId: '2609.00002',
+          votes: 3,
+          why: 'A neat result.',
+          url: 'https://github.com/o/r/issues/2',
+        },
+        { name: 'Alice Chen', arxivId: '2609.00001', votes: 0, why: '', url: '' },
+      ],
+      titles: { 2609.00002: 'Sterile neutrinos' },
+      shortName: (n) => n.split(' ')[0],
+    });
+    assert.ok(text.startsWith(`${MEETING_POST_PREFIX} 5 minutes*`));
+    assert.match(
+      text,
+      /1\. \*<https:\/\/arxiv\.org\/abs\/2609\.00002\|Sterile neutrinos>\* · brought by Bob · 👍 3 · <https:\/\/github\.com\/o\/r\/issues\/2\|vote>/
+    );
+    assert.match(text, /_A neat result\._/);
+    assert.match(
+      text,
+      /2\. \*<https:\/\/arxiv\.org\/abs\/2609\.00001\|arXiv:2609\.00001>\* · brought by Alice · 👍 0$/m
+    );
+  });
+
+  it('escapes outside text, so a title cannot ping the channel', () => {
+    const text = buildMeetingPost({
+      ...base,
+      papers: [
+        { name: '<!channel>', arxivId: '2609.00001', votes: 0, why: '<!here> & co', url: '' },
+      ],
+      titles: { 2609.00001: 'A <b> & <!everyone>' },
+    });
+    assert.doesNotMatch(text, /<!channel>|<!here>|<!everyone>/);
+    assert.match(text, /&lt;!channel&gt;/);
+  });
+
+  it('shortens long reasons', () => {
+    const text = buildMeetingPost({
+      ...base,
+      papers: [{ name: 'A', arxivId: '1', votes: 0, why: 'x'.repeat(400), url: '' }],
+    });
+    assert.ok(text.includes(`${'x'.repeat(159)}…`));
+    assert.ok(!text.includes('x'.repeat(161)));
   });
 });

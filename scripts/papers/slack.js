@@ -1,8 +1,9 @@
 /* ============================================================
    scripts/papers/slack.js — The weekly Slack reminder, as functions
    ============================================================
-   Used by slack-reminder.js. Builds the reminder from this
-   week's paper issues and the trending papers.
+   Used by slack-reminder.js and meeting-post.js. Builds the
+   Thursday reminder from this week's paper issues and the
+   trending papers, and the post just before the meeting.
    ============================================================ */
 
 import { CONFIG, COL } from '../../site/assets/js/config.js';
@@ -145,4 +146,114 @@ export function buildReminder({ papers, trending, meeting, submitUrl, titles = {
     });
   }
   return lines.join('\n').trimEnd();
+}
+
+// ── The post before the meeting ──────────────────────────────
+
+/** How every post before the meeting starts, so the bot can tell it already posted. */
+export const MEETING_POST_PREFIX = '📋 *Journal club in';
+
+/**
+ * This week's papers for the post before the meeting: each paper once (its
+ * earliest submission), most votes first, ties to the earliest.
+ * @returns {{name, arxivId, votes, why, url}[]}
+ */
+export function meetingPapers(rows, now = new Date()) {
+  const week = weekStartDay(now);
+  const seen = new Set();
+  return rows
+    .filter((r) => r[COL.timestamp] && isTrue(r[COL.approved]) && !isTrue(r[COL.removed]))
+    .map((r) => ({ r, t: rowTime(r[COL.timestamp].trim()) }))
+    .filter(({ t }) => !isNaN(t) && weekStartDay(t) === week)
+    .sort((a, b) => a.t - b.t)
+    .map(({ r }) => ({
+      name: (r[COL.name] ?? '').trim(),
+      arxivId: stripVersion(normalizeArxivId(r[COL.arxivId])),
+      votes: Number(r[COL.votes]) || 0,
+      why: ((r[COL.editedComment] || r[COL.comment]) ?? '').trim(),
+      url: (r[COL.issueUrl] ?? '').trim(),
+    }))
+    .filter((p) => !p.arxivId || (!seen.has(p.arxivId) && seen.add(p.arxivId)))
+    .sort((a, b) => b.votes - a.votes); // stable: ties keep the earliest first
+}
+
+/**
+ * Today's moment to post: the meeting's start in the club's time zone, less
+ * `minutesBefore`; null when today isn't the meeting day there.
+ * @param {Date} now
+ * @param {object} [config] - CONFIG.
+ * @returns {Date|null}
+ */
+export function meetingPostTime(now = new Date(), config = CONFIG) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: config.timezone,
+      weekday: 'long',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    })
+      .formatToParts(now)
+      .map((x) => [x.type, x.value])
+  );
+  if (p.weekday !== config.meeting.day) return null;
+  const start = chicagoWallTime(
+    `${p.month}/${p.day}/${p.year} ${config.meeting.start}:00`,
+    config.timezone
+  );
+  return new Date(start.getTime() - config.meetingPost.minutesBefore * 60000);
+}
+
+/** A scheduled run waits at most this long, and posts at most this late. */
+export const MEETING_POST_WAIT_MAX_MS = 60 * 60000;
+export const MEETING_POST_LATE_MAX_MS = 20 * 60000;
+
+/**
+ * What a scheduled run does, given when it should post: { action: 'wait', ms }
+ * (then post), 'post' now (it started a little late), or 'skip' (another
+ * run's turn, or too late to be useful).
+ */
+export function meetingPostPlan(now, at) {
+  if (!at) return { action: 'skip' };
+  const ms = at - now;
+  if (ms > MEETING_POST_WAIT_MAX_MS) return { action: 'skip' };
+  if (ms > 0) return { action: 'wait', ms };
+  return -ms <= MEETING_POST_LATE_MAX_MS ? { action: 'post' } : { action: 'skip' };
+}
+
+/**
+ * The post before the meeting (Slack mrkdwn).
+ * @param {object} p
+ * @param {{name, arxivId, votes, why, url}[]} p.papers - meetingPapers()
+ * @param {Record<string, string>} [p.titles] - arXiv ID → title, if known
+ * @param {(name: string) => string} [p.shortName] - full name → name to show
+ * @param {string} p.time - e.g. '3:30 PM CT'
+ * @param {number} p.minutesBefore
+ */
+export function buildMeetingPost({
+  papers,
+  titles = {},
+  shortName = (n) => n,
+  time,
+  minutesBefore,
+}) {
+  const head = `${MEETING_POST_PREFIX} ${minutesBefore} minutes* (${time})`;
+  if (!papers.length) {
+    return (
+      `${head}: no papers on the table this week. See you there anyway!\n` +
+      'Bring one for next time: post `Submit <arXiv ID> why` here.'
+    );
+  }
+  const lines = [`${head}: this week's papers, most votes first.`, ''];
+  papers.forEach((p, i) => {
+    const title = slackEscape(titles[p.arxivId] || (p.arxivId ? `arXiv:${p.arxivId}` : 'A paper'));
+    const link = p.arxivId ? `<https://arxiv.org/abs/${p.arxivId}|${title}>` : title;
+    const votes = `👍 ${p.votes}`;
+    const who = p.name ? ` · brought by ${slackEscape(shortName(p.name))}` : '';
+    const issue = p.url ? ` · <${p.url}|vote>` : '';
+    lines.push(`${i + 1}. *${link}*${who} · ${votes}${issue}`);
+    const why = p.why.replace(/\s+/g, ' ');
+    if (why) lines.push(`     _${slackEscape(why.length > 160 ? `${why.slice(0, 159)}…` : why)}_`);
+  });
+  return lines.join('\n');
 }

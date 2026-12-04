@@ -62,7 +62,7 @@ Club settings (repository, time zone, meeting, Slack reminder, roundup, Trending
 `CONFIG` in `site/assets/js/config.js`. It sits under `site/` because only `site/` is deployed;
 the scripts import it from there. Read settings from `CONFIG` and derive text from them (see the
 meeting helpers in `utils.js`); never repeat a value in another file. The static `#meeting-when`
-text in `site/index.html` and the crons in `slack-reminder.yml`, `trending.yml` and `roundup.yml` can't import
+text in `site/index.html` and the crons in `slack-reminder.yml`, `trending.yml`, `roundup.yml` and `meeting-post.yml` can't import
 it, so `tests/config.test.js` checks they match.
 
 `chicagoWallTime()` in `lib.js` stays on `America/Chicago` whatever `CONFIG.timezone` says: the

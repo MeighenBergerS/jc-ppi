@@ -61,6 +61,13 @@ export const CONFIG = {
     dayOfMonth: 1,
   },
 
+  // The Slack post just before the meeting, listing this week's papers
+  // (scripts/papers/meeting-post.js). The crons in .github/workflows/meeting-post.yml
+  // start about half an hour before; tests/config.test.js checks they fit.
+  meetingPost: {
+    minutesBefore: 5,
+  },
+
   // The Trending issue (scripts/papers/trending.js). The cron in
   // .github/workflows/trending.yml must match `refreshDays`.
   trending: {
